@@ -62,6 +62,7 @@ function Editor({ snapshot, userId, reload }: { snapshot: Snapshot; userId: stri
       <label>{t("caseSummary")}<textarea aria-label={t("caseSummary")} maxLength={10000} disabled={readOnly || busy} value={form.summary} onChange={e => update({ summary: e.target.value })} /></label>
       <label>{t("workNotes")}<textarea aria-label={t("workNotes")} maxLength={50000} disabled={readOnly || busy} value={form.notes} onChange={e => update({ notes: e.target.value })} /></label>
       <div className="toolbar"><Button variant="primary" disabled={readOnly || busy} aria-busy={busy}>{t(busy ? "saving" : "save")}</Button><Button type="button" disabled={busy} onClick={async () => { setBusy(true); setError(""); try { const current = await reload(); setForm(fromCase(current)); clearDraft(key); setNotice(""); } catch (e) { setError(String(e)); } finally { setBusy(false); } }}>{t("discardLocalDraft")}</Button></div>
+      {snapshot.case.access_role === "owner" && <div className="toolbar"><Button disabled={busy} onClick={async () => { if (!window.confirm(t("deleteCaseConfirm"))) return; setBusy(true); setError(""); try { await api("/cases/" + snapshot.case.id, {}, "DELETE"); clearDraft(key); window.location.assign("/"); } catch (e) { setError(String(e)); } finally { setBusy(false); } }}>{t("deleteCase")}</Button></div>}
     </form>
     {notice && <p role="status">{t(notice as "draftRestored")}</p>}{error && <Feedback state="error" error={error} />}
   </Card>;
@@ -73,6 +74,7 @@ function Presentation({ snapshot }: { snapshot: Snapshot }) {
   const [error, setError] = useState("");
   return <Card><h2>{t("generatePpt")}</h2><p>{t("pptMockNotice")}</p><p>{snapshot.case.title} · {t("evidence")} {snapshot.evidence.length} · {t("timeline")} {snapshot.timeline.length}</p>
     <Button variant="primary" aria-busy={busy} disabled={busy || snapshot.case.access_role === "viewer"} onClick={async () => { setBusy(true); setError(""); setResult(null); try { setResult(await api<Preview>("/cases/" + snapshot.case.id + "/presentations", {})); } catch (e) { setError(String(e)); } finally { setBusy(false); } }}>{t(busy ? "pptPreparing" : "generatePpt")}</Button>
+    <a href={"/v1/cases/" + snapshot.case.id + "/evidence-pack"}>{t("evidencePack")}</a><p>{t("evidencePackNotice")}</p>
     {result && <p role="status">{t("pptMockComplete")} · {t("savedRevision")} {result.case_revision}</p>}{error && <Feedback state="error" error={error} />}
   </Card>;
 }

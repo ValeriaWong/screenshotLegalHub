@@ -33,6 +33,9 @@ id_ed25519*
 credentials.json
 token.json
 secrets.*
+# The encryption module itself holds no secret material (the master key file
+# under data/.credentials stays ignored); track it so a fresh checkout runs.
+!product_v1/backend/src/screenshotlegal/infrastructure/model/secrets.py
 
 # Local agent configuration, environments and generated state.
 /.agents/

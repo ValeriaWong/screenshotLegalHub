@@ -121,6 +121,30 @@ class DocumentStore:
             if row is None:raise KeyError("解析快照不存在")
             return json.loads(row["body"])
 
+    def delete_case(self,case_id):
+        """Remove every parsed-document row for a case. Original files are
+        content-addressed and may be shared, so they are left on disk."""
+        with self.tx() as db:
+            doc_ids=[r[0] for r in db.execute('SELECT id FROM documents WHERE case_id=?',(case_id,))]
+            for doc_id in doc_ids:
+                self._delete_document(db,case_id,doc_id)
+    def delete_document(self,case_id,doc_id):
+        with self.tx() as db:
+            row=db.execute('SELECT body FROM documents WHERE id=? AND case_id=?',(doc_id,case_id)).fetchone()
+            if row is None: raise KeyError('Document not found')
+            self._delete_document(db,case_id,doc_id)
+            return json.loads(row['body'])
+    def _delete_document(self,db,case_id,doc_id):
+        db.execute('DELETE FROM blocks WHERE doc_id=?',(doc_id,))
+        db.execute('DELETE FROM notes WHERE doc_id=?',(doc_id,))
+        db.execute('DELETE FROM analyses WHERE doc_id=?',(doc_id,))
+        db.execute('DELETE FROM parse_jobs WHERE case_id=? AND doc_id=?',(case_id,doc_id))
+        db.execute('DELETE FROM parse_snapshots WHERE case_id=? AND doc_id=?',(case_id,doc_id))
+        for row in db.execute('SELECT id,body FROM publications WHERE case_id=?',(case_id,)).fetchall():
+            if json.loads(row['body']).get('document_id')==doc_id:
+                db.execute('DELETE FROM publications WHERE id=?',(row['id'],))
+        db.execute('DELETE FROM block_search WHERE doc_id=?',(doc_id,))
+        db.execute('DELETE FROM documents WHERE id=? AND case_id=?',(doc_id,case_id))
     def submit_job(self,case_id,doc_id,pages,all_pages,actor):
         import time,uuid
         with self.tx() as db:

@@ -33,17 +33,20 @@ def register_documents(app,workspace):
     @app.get(prefix)
     def listing(case_id:str): return [service.public(row) for row in service.store.list(case_id)]
     @app.post(prefix,status_code=201)
-    async def upload(case_id:str,file:UploadFile=File()):
-        try:return service.ingest(case_id,file.filename or '',await file.read(workspace.settings.max_upload_bytes+1))
+    async def upload(case_id:str,file:UploadFile=File(),request:Request=None):
+        try:return service.ingest(case_id,file.filename or '',await file.read(workspace.settings.max_upload_bytes+1),actor_id=request.state.user.id)
         finally:await file.close()
     @app.post(prefix+'/from-evidence/{evidence_id}',status_code=201)
-    def existing(case_id:str,evidence_id:str):
+    def existing(case_id:str,evidence_id:str,request:Request=None):
         evidence=workspace.repo.get('evidence_items',case_id+':'+evidence_id)
-        return service.ingest(case_id,evidence['filename'],workspace.storage.verified_path(evidence).read_bytes())
+        return service.ingest(case_id,evidence['filename'],workspace.storage.verified_path(evidence).read_bytes(),actor_id=request.state.user.id)
     @app.post(prefix+'/{doc_id}/parse-runs',status_code=201)
-    def new_parse(case_id:str,doc_id:str,payload:ParseOptions):
+    def new_parse(case_id:str,doc_id:str,payload:ParseOptions,request:Request=None):
         old=service.store.get(case_id,doc_id)
-        return service.ingest(case_id,old['filename'],service.source(old).read_bytes(),payload.model_dump())
+        return service.ingest(case_id,old['filename'],service.source(old).read_bytes(),payload.model_dump(),actor_id=request.state.user.id,action='document.reparsed')
+    @app.delete(prefix+'/{doc_id}')
+    def delete_document(case_id:str,doc_id:str,request:Request):
+        return service.delete_document(case_id,doc_id,request.state.user.id)
     @app.get('/v1/cases/{case_id}/document-snapshots/{snapshot_id}')
     def parse_snapshot(case_id:str,snapshot_id:str):return service.store.snapshot(case_id,snapshot_id)
     @app.post('/v1/cases/{case_id}/document-snapshots/{snapshot_id}/read')

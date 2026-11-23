@@ -3873,6 +3873,10 @@ export interface components {
              * @default image
              */
             kind: string;
+            /** Uploaded At */
+            uploaded_at?: string | null;
+            /** Uploaded By */
+            uploaded_by?: string | null;
         };
         /** ExperimentCreate */
         ExperimentCreate: {

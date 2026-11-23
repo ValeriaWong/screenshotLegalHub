@@ -10,7 +10,7 @@ import { viewerFor, Citations } from "../source-navigation";
 import { useI18n } from "../../i18n";
 import { useUrlState } from "../../hooks/useUrlState";
 export function Evidence({ caseId, readOnly = false }: { caseId: string; readOnly?: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const rail = useDetailRail();
   const client = useQueryClient();
   const [error, setError] = useState("");
@@ -19,6 +19,7 @@ export function Evidence({ caseId, readOnly = false }: { caseId: string; readOnl
   const [modelId, setModelId] = useState("");
   const [batch, setBatch] = useState<BatchResult | null>(null);
   const [lastFiles, setLastFiles] = useState<File[]>([]);
+  const [searched, setSearched] = useState(false);
   const models = useQuery({ queryKey: ["models"], queryFn: () => api<ModelConfig[]>("/settings/models") });
   const formats = useQuery({ queryKey: ["formats"], queryFn: () => api<{ formats: { mime_type: string }[]; max_files: number; max_file_bytes: number; max_batch_bytes: number }>("/evidence/formats") });
   const visionModels = models.data?.filter(m => m.supports_vision) || [];
@@ -124,6 +125,7 @@ export function Evidence({ caseId, readOnly = false }: { caseId: string; readOnl
         className="toolbar"
         onSubmit={(e) => {
           e.preventDefault();
+          setSearched(true);
           void action(async () =>
             setResults(
               await api(
@@ -140,7 +142,9 @@ export function Evidence({ caseId, readOnly = false }: { caseId: string; readOnl
           placeholder={t("search")}
         />
         <Button disabled={busy}>{t("searchAction")}</Button>
+        {searched && <Button type="button" disabled={busy} onClick={() => { setSearched(false); setResults([]); setSearch(""); }}>{t("clearSearch")}</Button>}
       </form>
+      {searched && <p role="status">{results.length ? t("searchApplied") : t("noMatchingEvidence")}</p>}
       {busy && <Feedback state="loading" />}
       {error && <Feedback state="error" error={error} />}
       {<Paged items={results} label="识别结果" layout="block">{(pageItems) => pageItems.map((r) => (
@@ -158,7 +162,7 @@ export function Evidence({ caseId, readOnly = false }: { caseId: string; readOnl
         <Feedback state="empty" />
       ) : (
         <div className="evidence-grid">
-          {<Paged items={query.data} label="证据材料" layout="block" resetKey={caseId} pageSize={12}>{(pageItems) => pageItems.map((e) => (
+          {<Paged items={searched ? query.data.filter(e => new Set(results.flatMap(r => r.source_refs).map(refId => sourceRefs.data?.find(r => r.id === refId)?.evidence_id)).has(e.id)) : query.data} label="证据材料" layout="block" resetKey={caseId + (searched ? ":search" : "")} pageSize={12}>{(pageItems) => pageItems.map((e) => (
             <Card key={e.id}>
               <Button
                 disabled={e.kind === "image" && sourceRefs.isPending}
@@ -182,8 +186,13 @@ export function Evidence({ caseId, readOnly = false }: { caseId: string; readOnl
               <p>
                 {e.mime_type} · {e.size_bytes} bytes
               </p>
+              <p>
+                {t("uploadedAt")}: {e.uploaded_at ? new Date(e.uploaded_at).toLocaleString(locale === "en" ? "en-US" : "zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) : t("provenanceUnknown")}
+                {e.uploaded_by ? ` · ${t("uploadedBy")}: ${e.uploaded_by}` : ""}
+              </p>
               {e.kind === "image" && sourceRefs.data && <p>{t("imageRegions")}: {new Set(sourceRefs.data.filter(r => r.evidence_id === e.id && r.bbox).map(r => r.bbox!.join(","))).size}</p>}
               <code className="digest">SHA256 {e.sha256}</code>
+              {!readOnly && <Button disabled={busy} onClick={() => { if (window.confirm(t("deleteEvidenceConfirm"))) void action(async () => { await api(`/cases/${caseId}/evidence/${e.id}`, {}, "DELETE"); }); }}>{t("deleteEvidence")}</Button>}
             </Card>
           ))}</Paged>}
         </div>

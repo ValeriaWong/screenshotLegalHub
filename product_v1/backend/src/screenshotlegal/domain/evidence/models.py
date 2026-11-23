@@ -31,6 +31,10 @@ class EvidenceItem(StrictModel):
     width: int | None = None
     height: int | None = None
     kind: str = 'image'
+    # Provenance, recorded at upload time. Older rows predate these fields
+    # and keep None: the UI shows them as unrecorded, never invented.
+    uploaded_at: str | None = None
+    uploaded_by: str | None = None
 
 class Message(StrictModel):
     id: str

@@ -52,7 +52,7 @@ class DocumentSourceRef(FrozenSource):
 
 
 def freeze_sources(workspace,documents,case_id,document_ids,*,include_messages=True):
-    sources=[];hashes=set();snapshots=[];assets=[]
+    sources=[];hashes=set();snapshots=[];assets=[];image_only_document_ids=[]
     evidence={e['id']:e for e in workspace.evidence(case_id)}
     refs={r['id']:r for r in workspace.repo.list('source_refs',case_id=case_id)}
     for message in workspace.active_messages(case_id) if include_messages else []:
@@ -73,6 +73,11 @@ def freeze_sources(workspace,documents,case_id,document_ids,*,include_messages=T
         snapshot=documents.store.freeze(case_id,document_id)
         snapshots.append({k:v for k,v in snapshot.items() if k!='blocks'});hashes.add(snapshot['source_sha256'])
         assets.append(dict(id=snapshot['evidence_id'],case_id=case_id,filename=row['filename'],sha256=row['sha256'],mime_type=row['mime_type'],kind='document',original_url='/v1/cases/'+case_id+'/documents/'+document_id+'/file'))
+        # Image/chart blocks carry no text: they are never turned into quoted
+        # sources, so a document with only such blocks contributes nothing to
+        # the main flow. Record that instead of failing silently downstream.
+        if not any(block['type'] not in ['image','chart'] for block in snapshot['blocks']):
+            image_only_document_ids.append(document_id)
         for block in snapshot['blocks']:
             if block['type'] in ['image','chart']:continue
             rid='dref.'+snapshot['id']+'.'+block['id']
@@ -86,4 +91,4 @@ def freeze_sources(workspace,documents,case_id,document_ids,*,include_messages=T
                 text_digest=digest(block['text']),source_locator='case:'+case_id+'/parse:'+snapshot['id']+'/block:'+block['id'],
                 original_url='/v1/cases/'+case_id+'/documents/'+document_id+'/file',
                 preview_url='/v1/cases/'+case_id+'/documents/'+document_id+'/pages/'+str(block['page'])+'/image').model_dump())
-    return dict(sources=sources,documents=snapshots,assets=assets,source_file_hashes=sorted(hashes),perception_digest=digest(sources))
+    return dict(sources=sources,documents=snapshots,assets=assets,source_file_hashes=sorted(hashes),perception_digest=digest(sources),image_only_document_ids=image_only_document_ids)

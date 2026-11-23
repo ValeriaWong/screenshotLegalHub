@@ -21,7 +21,7 @@ const msgLabels: Record<Verdict, string> = { correct: "内容对", wrong_speaker
 const wholeLabels: Record<string, string> = { pass: "通过", needs_fix: "需改", unreadable: "无法辨认", discard: "废弃", regen: "需重生成" };
 const originLabels: Record<Origin, string> = { verbatim_quote: "原文逐字引文", judgment_paraphrase: "原文事实转述", synthetic_completion: "合理模拟措辞", unsupported: "无依据的新增事实" };
 const base = (d: Dataset) => "/review/screenshot-panels/" + d;
-const time = (s: string | null) => s ? new Date(s).toLocaleString("zh-CN", { timeZone: "Asia/Singapore", hour12: false }) : "尚未保存";
+const time = (s: string | null) => s ? new Date(s).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) : "尚未保存";
 const blank = (m: Message): Review => ({ message_id: m.id, verdict: "correct", corrected_speaker: null, corrected_text: null, corrected_time: null, note: "", field_patch: {}, origin_type: null, source_quote: "", time_basis: null, speaker_basis: null });
 
 function Chips<T extends string>({ values, labels, selected, onChange, disabled, label }: { values: T[]; labels: Record<T, string>; selected?: T; onChange: (v: T) => void; disabled?: boolean; label: string }) {

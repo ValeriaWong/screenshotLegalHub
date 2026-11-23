@@ -44,14 +44,16 @@ it("shows undated evidence and its original file without requiring an analysis r
   expect(screen.getByText("未注明时间", { selector: "time" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "查看原图" })).toHaveAttribute("href", "/v1/cases/c/evidence/ev.1/file");
 });
-it("labels presentation generation as a simulation and exposes no download link", async () => {
+it("labels presentation generation as a simulation and links the evidence pack instead of a PPT download", async () => {
   fakeApi.mockImplementation(async path => path.endsWith("/presentations") ? { status: "mock", case_revision: 0 } : snapshot);
   show("presentation");
   await screen.findByRole("heading", { name: "生成 PPT" });
   fireEvent.click(screen.getByRole("button", { name: "生成 PPT" }));
   await screen.findByText(/模拟完成，尚未生成 PPT 文件/);
   expect(fakeApi).toHaveBeenCalledWith("/cases/c/presentations", {});
-  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  const pack = screen.getByRole("link", { name: "导出证据包（ZIP）" });
+  expect(pack).toHaveAttribute("href", "/v1/cases/c/evidence-pack");
+  expect(screen.queryAllByRole("link")).toHaveLength(1);
 });
 it("groups messages by image, excludes documents, and orders images using their evidence times", async () => {
   fakeApi.mockResolvedValue({ ...snapshot, evidence: [

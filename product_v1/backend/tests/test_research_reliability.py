@@ -142,7 +142,8 @@ def test_audit_api_permissions_and_rejected_requests(accounts):
     event=events[0]['id']
     assert alice.get('/v1/research/audit-events/'+event).status_code==200
     assert bob.get('/v1/research/audit-events/'+event).status_code==404
-    assert bob.get('/v1/research/audit-events').json()['items']==[]
+    bob_items=bob.get('/v1/research/audit-events').json()['items']
+    assert bob_items and all(e['action']=='auth.login' and e['owner']=='bob' for e in bob_items)
     assert alice.put('/v1/review/samples/'+sid,json=dict(content=content().model_dump(),expected_revision=99,note='conflict',idempotency_key='conflict')).status_code==409
     assert alice.get('/v1/research/audit-summary',params={'outcome':'rejected'}).json()['total']>=1
     assert alice.get('/v1/research/audit-events/export').status_code==200

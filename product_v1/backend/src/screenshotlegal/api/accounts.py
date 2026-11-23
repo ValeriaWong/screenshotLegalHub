@@ -1,5 +1,6 @@
 from fastapi import Request, Response
 from screenshotlegal.application.services.auth import COOKIE
+from screenshotlegal.application.services.operation_events import operation, record
 from screenshotlegal.domain.settings.auth import LoginRequest, CreateUserRequest, UserView, UpdateUserRequest, PasswordRequest, ShareRequest
 from screenshotlegal.domain.settings.models import LocalUser, ModelConfiguration, ModelView, ModelSelection, ConnectivityResult, ConnectivityRequest, ConnectivityImage
 
@@ -22,6 +23,8 @@ def register_accounts(app, auth, workspace, settings):
     @app.post('/v1/auth/login',response_model=UserView)
     def login(request:LoginRequest,response:Response,http_request:Request):
         user,token=auth.login(request,http_request.client.host if http_request.client else 'unknown')
+        event=operation(user.id,'auth','auth.login','user',user.id,{},'用户登录')
+        workspace.repo.batch([record(event)])
         set_session(response,token)
         return user
 

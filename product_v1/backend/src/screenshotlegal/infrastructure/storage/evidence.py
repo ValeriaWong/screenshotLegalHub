@@ -15,7 +15,7 @@ class EvidenceStorage:
             raise ValueError('Unsafe evidence path')
         return path
 
-    def save(self, case_id, filename, mime, content):
+    def save(self, case_id, filename, mime, content, uploaded_by=None):
         if not content or len(content)>self.settings.max_upload_bytes:
             raise ValueError('Upload size exceeds configured limit or file is empty')
         prepared = self.registry.prepare(filename, mime, content)
@@ -32,7 +32,8 @@ class EvidenceStorage:
         else:
             with path.open('xb') as stream:
                 stream.write(content)
-        return EvidenceItem(id='ev.'+sha[:24],case_id=case_id,filename=Path(filename.replace('\\','/')).name[:200],mime_type=mime,sha256=sha,storage_path=relative,size_bytes=len(content),width=width,height=height,kind=prepared.kind)
+        from screenshotlegal.domain.common.models import now
+        return EvidenceItem(id='ev.'+sha[:24],case_id=case_id,filename=Path(filename.replace('\\','/')).name[:200],mime_type=mime,sha256=sha,storage_path=relative,size_bytes=len(content),width=width,height=height,kind=prepared.kind,uploaded_at=now(),uploaded_by=uploaded_by)
 
     def verified_path(self, evidence):
         path=self.path(evidence['storage_path'])

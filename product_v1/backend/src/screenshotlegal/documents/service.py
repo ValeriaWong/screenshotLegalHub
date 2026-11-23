@@ -69,7 +69,7 @@ class Documents:
         path=(self.store.root/'originals'/(row['sha256']+row['suffix'])).resolve()
         if digest(path.read_bytes())!=row['sha256']: raise ValueError('原件完整性校验失败')
         return path
-    def ingest(self,case_id,filename,data,options=None):
+    def ingest(self,case_id,filename,data,options=None,actor_id=None,action='document.uploaded'):
         suffix=Path(filename).suffix.lower()
         if suffix not in TYPES or not data or len(data)>self.workspace.settings.max_upload_bytes:
             raise ValueError('仅支持 PDF、PNG/JPEG/WebP、DOCX/XLSX/PPTX、TXT/MD/CSV，文件大小须在上传限制内')
@@ -119,7 +119,18 @@ class Documents:
                 if existing:row['evidence_id']=existing['id']
             row['parse_run_id']=row['id']
             self.store.put(row,db)
+        self._audit(actor_id,action,row['id'],{'filename':dict(before=None,after=row['filename']),'sha256':dict(before=None,after=row['sha256'])},'资料工作区上传资料')
         return row
+    def _audit(self,actor_id,action,object_id,changes,reason):
+        if not actor_id:
+            return
+        from screenshotlegal.application.services.operation_events import operation,record
+        event=operation(actor_id,'workbench',action,'document',object_id,changes,reason)
+        self.workspace.repo.batch([record(event)])
+    def delete_document(self,case_id,doc_id,actor_id):
+        row=self.store.delete_document(case_id,doc_id)
+        self._audit(actor_id,'document.deleted',doc_id,{'filename':dict(before=row.get('filename'),after=None)},'资料工作区删除已上传资料')
+        return dict(id=doc_id,deleted=True)
     @staticmethod
     def public(row):
         row=dict(row)
@@ -224,7 +235,9 @@ class Documents:
                 continue
             try:
                 row=await asyncio.to_thread(self.parse_next,job["case_id"],job["document_id"],job["pages"])
-                if row["status"]=="complete":self.store.settle_job(job,"succeeded",row)
+                if row["status"]=="complete":
+                    self.store.settle_job(job,"succeeded",row)
+                    self._audit(job.get("actor_id"),"document.parsed",job["document_id"],{"parsed_pages":dict(before=None,after=row["parsed_pages"]),"blocks":dict(before=None,after=row["blocks"])},"资料解析完成")
                 elif job["all_pages"]:self.store.continue_job(job,row)
                 else:self.store.settle_job(job,"partial",row)
             except asyncio.CancelledError:

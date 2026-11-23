@@ -1,5 +1,6 @@
 from screenshotlegal.domain.evidence.sources import DocumentSourceRef
 import asyncio
+import io
 import json
 import warnings
 from contextlib import asynccontextmanager
@@ -98,6 +99,10 @@ def create_app(settings=None, repo=None):
     @app.post('/v1/cases',response_model=CaseRecord,status_code=201)
     def create_case(request:CaseCreate,http_request:Request):
         return workspace.create_case(request,http_request.state.user.id)
+    @app.delete('/v1/cases/{id}')
+    def delete_case(id:str,request:Request):
+        auth.access(request.state.user,id,owner=True)
+        return workspace.delete_case(id,request.state.user.id)
     @app.get('/v1/cases',response_model=list[CaseRecord])
     def cases(request:Request):
         return [dict(c,access_role=auth.case_role(request.state.user,c)) for c in repo.list('cases') if auth.case_role(request.state.user,c)]
@@ -108,11 +113,18 @@ def create_app(settings=None, repo=None):
     def formats():
         return dict(formats=[f for f in workspace.storage.registry.formats() if f['mime_type'] in settings.allowed_mime_types],max_files=settings.max_batch_files,max_file_bytes=settings.max_upload_bytes,max_batch_bytes=settings.max_batch_bytes)
     @app.post('/v1/cases/{id}/evidence',response_model=EvidenceItem)
-    async def upload(id:str,file:UploadFile=File()):
+    async def upload(id:str,file:UploadFile=File(),request:Request=None):
         content=await file.read(settings.max_upload_bytes+1)
-        return workspace.upload(id,file.filename or 'evidence',file.content_type,content)
+        return workspace.upload(id,file.filename or 'evidence',file.content_type,content,request.state.user.id)
+    @app.delete('/v1/cases/{id}/evidence/{evidence_id}')
+    def delete_evidence(id:str,evidence_id:str,request:Request):
+        return workspace.delete_evidence(id,evidence_id,request.state.user.id)
+    @app.get('/v1/cases/{id}/evidence-pack')
+    def evidence_pack(id:str,request:Request):
+        filename,data=workspace.evidence_pack(id,request.state.user.id)
+        return StreamingResponse(io.BytesIO(data),media_type='application/zip',headers={'Content-Disposition':f'attachment; filename="{filename}"'})
     @app.post('/v1/cases/{id}/evidence/batch',response_model=BatchUploadResult)
-    async def upload_batch(id:str,files:list[UploadFile]=File()):
+    async def upload_batch(id:str,files:list[UploadFile]=File(),request:Request=None):
         if not files or len(files)>settings.max_batch_files:
             raise HTTPException(413,detail='Too many files in one batch')
         results=[];total=0
@@ -126,7 +138,7 @@ def create_app(settings=None, repo=None):
                 total+=len(content)
                 if total>settings.max_batch_bytes:
                     raise ValueError('Batch size limit reached; upload remaining files separately')
-                item=workspace.upload(id,filename,file.content_type,content)
+                item=workspace.upload(id,filename,file.content_type,content,request.state.user.id)
                 status='duplicate' if item.id in known else 'uploaded'
                 known.add(item.id)
                 results.append(UploadResult(index=index,filename=filename,status=status,evidence=item))
@@ -182,8 +194,8 @@ def create_app(settings=None, repo=None):
     def plan(id:str):
         return repo.get('case_plans',id)
     @app.post('/v1/cases/{id}/analysis/runs')
-    async def run(id:str,request:RunRequest):
-        return workspace.start_run(id,request)
+    async def run(id:str,request:RunRequest,http_request:Request):
+        return workspace.start_run(id,request,http_request.state.user.id)
     @app.get('/v1/cases/{id}/analysis/runs')
     def runs(id:str):
         repo.get('cases',id)

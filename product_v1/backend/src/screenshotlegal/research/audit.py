@@ -117,4 +117,4 @@ def summary(store,owner,group_by='day',**kwargs):
         field={'day':day,'product':'product','action':'action','actor':'actor_id','outcome':'outcome'}.get(group_by)
         if not field: raise ValueError('不支持的聚合维度')
         groups=dict(db.execute('SELECT '+field+',count(*) FROM audit_events WHERE '+where+' GROUP BY '+field+' ORDER BY count(*) DESC',args))
-    return dict(total=sum(outcomes.values()),outcomes=outcomes,actions=actions,days=days,groups=groups,group_by=group_by,timezone='Asia/Singapore')
+    return dict(total=sum(outcomes.values()),outcomes=outcomes,actions=actions,days=days,groups=groups,group_by=group_by,timezone='Asia/Shanghai')

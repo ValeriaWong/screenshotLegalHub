@@ -15,7 +15,7 @@ function parseLabel(row:DocumentRow){return row.parser?.startsWith("docling") ? 
 const statuses: Record<string,string> = { interrupted:"解析中断，可继续", pending:"尚未解析", parsing:"解析中", partial:"已保存部分页面", complete:"解析完成", failed:"当前窗口失败，可重试", running:"结果待确认", unknown:"结果未知，重试可能再次计费" };
 export function DocumentWorkbench({ caseId, userId, readOnly, evidence }: { caseId: string; userId: string; readOnly: boolean; evidence: components["schemas"]["EvidenceItem"][] }) {
   const [open,setOpen]=useState(() => !!new URLSearchParams(location.search).get("document"));
-  return <Card><h2>资料整理与原文定位</h2><p>整理 PDF、Office、图片和文本。按段阅读、保存批注，并回到原文位置。</p><Button aria-expanded={open} onClick={() => setOpen(v => !v)}>{open ? "收起资料工作区" : "打开资料工作区"}</Button>
+  return <Card><h2>资料整理与原文定位</h2><p>整理 PDF、Office、图片和文本。按段阅读、保存批注，并回到原文位置。此处上传的资料不是案件证据：不计入证据数量，也不出现在证据时间线；要作为案件证据，请在证据页上传。</p><Button aria-expanded={open} onClick={() => setOpen(v => !v)}>{open ? "收起资料工作区" : "打开资料工作区"}</Button>
     {open && <DocumentLibrary caseId={caseId} userId={userId} readOnly={readOnly} evidence={evidence} />}
   </Card>;
 }
@@ -56,7 +56,8 @@ function DocumentLibrary({caseId,userId,readOnly,evidence}: {caseId:string;userI
       </div>
       <DocumentControls root={root} document={d.document} readOnly={readOnly} busy={busy} jobs={d.jobs || []} choose={choose} action={action} />
       {!readOnly && d.document.status!=="complete" && <Button disabled={busy || d.jobs?.some(j=>["queued","running"].includes(j.status))} onClick={()=>action(()=>api(root+"/"+docId+"/parse-jobs",{pages:3,all_pages:true}))}>解析全部剩余页面</Button>}
-      {d.document.status==="complete" && <div className="toolbar"><Button disabled={readOnly || busy} onClick={()=>action(async()=>{await api(root+"/"+docId+"/publish",{});await client.invalidateQueries({queryKey:["refs",caseId]});})}>发布此解析为案件来源</Button>{d.publications?.some(p=>p.status==="published") && <span role="status">此解析快照已发布，原有版本保留</span>}</div>}
+      {d.document.status==="complete" && [".png",".jpg",".jpeg",".webp"].includes(d.document.suffix) && d.items.length>0 && d.items.every(b=>b.type==="image" || b.type==="chart") && <p role="note">此资料只有图片，尚无可供事实整理的文本内容；请先完成人工转录（证据页“导入人工转录”），或使用已配置的视觉模型识别截图，或部署 OCR 后再加入主流程。</p>}
+      {d.document.status==="complete" && <div className="toolbar"><Button disabled={readOnly || busy} onClick={()=>action(async()=>{await api(root+"/"+docId+"/publish",{});await client.invalidateQueries({queryKey:["refs",caseId]});})}>发布此解析为案件来源</Button>{d.publications?.some(p=>p.status==="published") && <span role="status">此解析快照已发布，原有版本保留</span>}{!readOnly && <Button disabled={busy} onClick={()=>{if(window.confirm("删除此资料及其解析内容？此操作不可恢复；删除记录会留在操作审计中。"))void action(async()=>{await api(root+"/"+docId,{},"DELETE");setDocId("");});}}>删除此资料</Button>}</div>}
       {mainRun && <p role="status">已生成主流程运行。<a href={"/console.html?case="+encodeURIComponent(caseId)+"&tab=advanced&run="+encodeURIComponent(mainRun)}>查看计划与审核进度</a>。无领域模板时仅整理原文事实。</p>}
       {d.document.error && <p role="alert">{d.document.error}</p>}{d.document.warning && <p>{d.document.warning}</p>}
       {d.note.cursor>0 && <Button onClick={()=>choose(docId,d.note.cursor)}>继续上次阅读位置（第 {d.note.cursor+1} 块）</Button>}

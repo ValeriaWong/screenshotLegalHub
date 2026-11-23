@@ -42,4 +42,4 @@ export const labels: Record<string, string> = {
 export const label = (value: string) => labels[value] || value;
 export const num = (v: number | null | undefined, suffix = "") => v == null ? "—" : v.toFixed(2) + suffix;
 
-export const stamp = (value: string) => new Date(value).toLocaleString("zh-CN", { timeZone: "Asia/Singapore", hour12: false }) + " SGT";
+export const stamp = (value: string) => new Date(value).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) + " 北京时间（UTC+8）";

@@ -15,7 +15,7 @@ export function UserSettings() {
   const [organization, setOrganization] = useState(user?.organization || "");
   const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
-  const [account, setAccount] = useState({ username: "", password: "", display_name: "", role: "member" });
+  const [account, setAccount] = useState({ username: "", password: "", display_name: "", role: "member", audience: "internal" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -43,17 +43,19 @@ export function UserSettings() {
       </form>
     </Card>
     {user?.role === "admin" && <Card><h2>{t("manageUsers")}</h2>
-      <form className="settings-form" onSubmit={event => { event.preventDefault(); void action(async () => { await api("/users", account); setAccount({ username: "", password: "", display_name: "", role: "member" }); }); }}>
+      <form className="settings-form" onSubmit={event => { event.preventDefault(); void action(async () => { await api("/users", account); setAccount({ username: "", password: "", display_name: "", role: "member", audience: "internal" }); }); }}>
         <label>{t("username")}<Input required minLength={3} maxLength={64} pattern="[a-zA-Z0-9][a-zA-Z0-9_.-]+" autoComplete="off" value={account.username} onChange={e => setAccount({ ...account, username: e.target.value })} /></label>
         <label>{t("displayName")}<Input required value={account.display_name} onChange={e => setAccount({ ...account, display_name: e.target.value })} /></label>
         <label>{t("password")}<Input required type="password" minLength={12} maxLength={128} autoComplete="new-password" value={account.password} onChange={e => setAccount({ ...account, password: e.target.value })} /></label>
         <label>{t("role")}<select value={account.role} onChange={e => setAccount({ ...account, role: e.target.value })}><option value="member">{t("member")}</option><option value="admin">{t("admin")}</option></select></label>
+        <label>{t("audience")}<select value={account.audience} disabled={account.role === "admin"} onChange={e => setAccount({ ...account, audience: e.target.value })}><option value="internal">{t("audienceInternal")}</option><option value="external">{t("audienceExternal")}</option></select></label>
         <Button disabled={busy}>{t("addUser")}</Button>
       </form>
       {users.error && <Feedback state="error" error={users.error.message} />}
-      {<Paged items={users.data} label="用户账号" layout="block">{(pageItems) => pageItems.map(account => <div className="toolbar" key={account.id}><strong>{account.display_name} ({account.username})</strong><Badge>{account.role}</Badge><Badge>{t(account.enabled ? "enabled" : "disabled")}</Badge>
-        <Button disabled={busy || account.id === user.id} onClick={() => action(() => api(`/users/${account.id}`, { role: account.role, enabled: !account.enabled }, "PUT"))}>{t(account.enabled ? "disableUser" : "enableUser")}</Button>
-        <Button disabled={busy || account.id === user.id} onClick={() => action(() => api(`/users/${account.id}`, { role: account.role === "admin" ? "member" : "admin", enabled: account.enabled }, "PUT"))}>{t(account.role === "admin" ? "makeMember" : "makeAdmin")}</Button>
+      {<Paged items={users.data} label="用户账号" layout="block">{(pageItems) => pageItems.map(account => <div className="toolbar" key={account.id}><strong>{account.display_name} ({account.username})</strong><Badge>{account.role}</Badge><Badge>{t(account.audience === "external" ? "audienceExternal" : "audienceInternal")}</Badge><Badge>{t(account.enabled ? "enabled" : "disabled")}</Badge>
+        <Button disabled={busy || account.id === user.id} onClick={() => action(() => api(`/users/${account.id}`, { role: account.role, audience: account.audience, enabled: !account.enabled }, "PUT"))}>{t(account.enabled ? "disableUser" : "enableUser")}</Button>
+        <Button disabled={busy || account.id === user.id} onClick={() => action(() => api(`/users/${account.id}`, { role: account.role === "admin" ? "member" : "admin", audience: account.audience, enabled: account.enabled }, "PUT"))}>{t(account.role === "admin" ? "makeMember" : "makeAdmin")}</Button>
+        {account.role !== "admin" && <Button disabled={busy || account.id === user.id} onClick={() => action(() => api(`/users/${account.id}`, { role: account.role, audience: account.audience === "external" ? "internal" : "external", enabled: account.enabled }, "PUT"))}>{t(account.audience === "external" ? "makeInternal" : "makeExternal")}</Button>}
       </div>)}</Paged>}
     </Card>}
     {error && <Feedback state="error" error={error} />}{saved && <p role="status">{t("saved")}</p>}

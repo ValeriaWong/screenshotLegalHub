@@ -60,8 +60,11 @@ class AuthService:
                 raise AuthError(403, 'Initial administrator already exists')
             if any(user.id == username for user in users):
                 raise ValueError('Username already exists')
+            role = 'admin' if bootstrap else request.role
             row = dict(id=username, username=username, display_name=request.display_name.strip(), organization='',
-                       password_hash=encoded, role='admin' if bootstrap else request.role, enabled=True, created_at=now())
+                       password_hash=encoded, role=role,
+                       audience='internal' if role == 'admin' else request.audience,
+                       enabled=True, created_at=now())
             session.add(MODELS['auth_users'](id=username, case_id='', run_id='', body=row))
             if bootstrap:
                 for case in session.scalars(select(MODELS['cases'])):
@@ -128,7 +131,10 @@ class AuthService:
             active_admins = [u for u in session.scalars(select(MODELS['auth_users'])) if u.body['role']=='admin' and u.body['enabled']]
             if row.body['role']=='admin' and row.body['enabled'] and len(active_admins)==1 and (request.role!='admin' or not request.enabled):
                 raise ValueError('Cannot disable or demote the last administrator')
-            row.body = dict(row.body, **request.model_dump())
+            changes = request.model_dump()
+            if changes['role'] == 'admin':
+                changes['audience'] = 'internal'
+            row.body = dict(row.body, **changes)
             result = self.view(row.body)
         self.revoke_sessions(id)
         return result

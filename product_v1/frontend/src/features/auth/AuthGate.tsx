@@ -43,6 +43,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
       try {
         const user = await api<User>(setup ? "/auth/setup" : "/auth/login", { username, password, ...(setup ? { display_name: name } : {}) });
         setPassword(""); client.clear(); client.setQueryData(["auth-me"], user); await client.invalidateQueries();
+        // Internal members land on the review queue; admins and external
+        // accounts stay on the workbench they opened.
+        if (!setup && user.role === "member" && user.audience === "internal"
+          && window.location.pathname === "/" && !new URLSearchParams(window.location.search).has("account")) {
+          window.location.assign("/review.html");
+        }
       } catch (e) { setError(String(e)); } finally { setBusy(false); }
     }}>
       <label>{t("username")}<Input autoComplete="username" minLength={3} maxLength={64} pattern="[a-zA-Z0-9][a-zA-Z0-9_.-]+" value={username} onChange={e => setUsername(e.target.value)} /></label>

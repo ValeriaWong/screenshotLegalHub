@@ -7,6 +7,9 @@ from screenshotlegal.application.services.auth import AuthError, COOKIE
 def install_access(app, auth, repo):
     origins=auth.settings.trusted_origins
     public={'/health','/v1/health','/version','/v1/version','/v1/auth/status','/v1/auth/login','/v1/auth/setup'}
+    # Internal evaluation tools; external accounts must not learn they exist,
+    # so they get the same 404 as a case they are not a member of.
+    internal_prefixes=('/v1/research','/v1/evaluation','/v1/review','/v1/studio')
 
     @app.middleware('http')
     async def authenticated(request, call_next):
@@ -17,6 +20,8 @@ def install_access(app, auth, repo):
             if path.startswith('/v1/') and path not in public and request.method!='OPTIONS':
                 user=auth.current(request.cookies.get(COOKIE))
                 request.state.user=user
+                if user.role!='admin' and user.audience=='external' and path.startswith(internal_prefixes):
+                    raise AuthError(404,'Resource not found')
                 case=re.match(r'^/v1/cases/([^/]+)(?:/|$)',path)
                 run=re.match(r'^/v1/runs/([^/]+)(?:/|$)',path)
                 if case:

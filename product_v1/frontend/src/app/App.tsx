@@ -12,12 +12,15 @@ import { useI18n } from "../i18n";
 import { useUrlState } from "../hooks/useUrlState";
 import { useReducedMotion } from "../components/motion";
 import { useUser } from "../features/auth/AuthGate";
+import { effectiveAudience, usePreviewExternal } from "../features/auth/audience";
 import { UserSettings } from "../features/settings/UserSettings";
 const tabs = ["overview", "edit", "timeline", "presentation"] as const;
 export function App() {
   const { t, locale, toggle } = useI18n();
   const client = useQueryClient();
   const user = useUser();
+  const previewExternal = usePreviewExternal();
+  const audience = effectiveAudience(user, previewExternal);
   const [caseId, setCaseId] = useUrlState("case");
   const [requestedTab, setTab] = useUrlState("tab", "overview");
   const tab: WorkbenchPage = tabs.includes(requestedTab as WorkbenchPage) ? requestedTab as WorkbenchPage : "overview";
@@ -63,7 +66,7 @@ export function App() {
     } finally { setCreating(false); }
   }
   const feature = () => {
-    if (!selected) return caseId ? <Feedback state="error" error={t("caseUnavailable")} /> : <Feedback state="empty" />;
+    if (!selected) return caseId ? <Feedback state="error" error={t("caseUnavailable")} /> : <><Feedback state="empty" /><p>{t("noCasesGuidance")}</p></>;
     return <Workbench caseId={selected.id} userId={user?.id || "local"} page={tab} />;
   };
   if (new URLSearchParams(location.search).get("account")==="1") return <div className="app-shell"><ProductHeader product="workbench" english={locale==="en"}><a href="/">{locale==="en"?"Back to workspace":"返回用户工作台"}</a></ProductHeader><main className="account-settings-page"><h1>{locale==="en"?"Account & permissions":"账号与权限"}</h1><UserSettings/></main></div>;
@@ -78,7 +81,7 @@ export function App() {
         </ProductHeader>
         <div className="context-bar">
           <span><Icon name="folder" size={16} />{t("workspace")}<span className="context-separator" aria-hidden="true">/</span><strong>{t(tab === "timeline" ? "evidenceTimeline" : tab)}</strong></span>
-          <div className="context-links"><a href="/review.html?audit=1&audit_product=workbench"><Icon name="history" size={15} />{locale === "en" ? "Activity log" : "操作审计"}</a>{user?.role === "admin" && <a href="/console.html?tab=settings">{t("legacyConsole")}</a>}</div>
+          <div className="context-links">{audience === "internal" && <a href="/review.html?audit=1&audit_product=workbench"><Icon name="history" size={15} />{locale === "en" ? "Activity log" : "操作审计"}</a>}{user?.role === "admin" && audience === "internal" && <a href="/console.html?tab=settings">{t("legacyConsole")}</a>}</div>
         </div>
         <div className="workspace-layout">
           <nav className="case-sidebar" aria-label={t("workspace")}>

@@ -11,6 +11,7 @@ class LoginRequest(StrictModel):
 class CreateUserRequest(LoginRequest):
     display_name: str = Field(min_length=1, max_length=100)
     role: Literal['admin', 'member'] = 'member'
+    audience: Literal['internal', 'external'] = 'internal'
 
 
 class UserView(StrictModel):
@@ -19,11 +20,13 @@ class UserView(StrictModel):
     display_name: str
     organization: str = ''
     role: Literal['admin', 'member']
+    audience: Literal['internal', 'external'] = 'internal'
     enabled: bool = True
 
 
 class UpdateUserRequest(StrictModel):
     role: Literal['admin', 'member']
+    audience: Literal['internal', 'external'] = 'internal'
     enabled: bool
 
 
